@@ -1,0 +1,707 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>decay — portfólio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=JetBrains+Mono:wght@400;500;700&family=Work+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg: #0c0d0a;
+    --panel: #16180f;
+    --panel-2: #1e2117;
+    --rust: #b5541f;
+    --rust-bright: #d97038;
+    --verdigris: #5b8770;
+    --bone: #e8e3d3;
+    --bone-dim: #a8a493;
+    --toxic: #c9a227;
+    --line: rgba(232,227,211,0.12);
+  }
+
+  *{ box-sizing: border-box; margin:0; padding:0; }
+  html{ scroll-behavior:smooth; }
+  body{
+    background: var(--bg);
+    color: var(--bone);
+    font-family:'Work Sans', sans-serif;
+    overflow-x:hidden;
+    cursor: default;
+  }
+
+  ::selection{ background: var(--rust); color: var(--bg); }
+
+  a{ color:inherit; text-decoration:none; }
+
+  /* ---------- scanline / grain overlay ---------- */
+  .grain{
+    position:fixed; inset:0; pointer-events:none; z-index:999;
+    opacity:0.05; mix-blend-mode:overlay;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+
+  canvas#particles{
+    position:fixed; inset:0; z-index:0; pointer-events:none;
+  }
+
+  /* ---------- nav ---------- */
+  nav{
+    position:fixed; top:0; left:0; right:0; z-index:100;
+    display:flex; justify-content:space-between; align-items:center;
+    padding: 22px 5vw;
+    font-family:'JetBrains Mono', monospace;
+    font-size:0.78rem;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    backdrop-filter: blur(6px);
+    background: linear-gradient(to bottom, rgba(12,13,10,0.7), transparent);
+  }
+  nav .brand{ color:var(--rust-bright); font-weight:700; }
+  nav ul{ display:flex; gap:2.2rem; list-style:none; }
+  nav a{ color:var(--bone-dim); position:relative; transition: color 0.25s; }
+  nav a:hover{ color:var(--bone); }
+  nav a::after{
+    content:''; position:absolute; left:0; bottom:-5px; width:0; height:1px;
+    background:var(--toxic); transition: width 0.3s;
+  }
+  nav a:hover::after{ width:100%; }
+
+  section{ position:relative; z-index:2; }
+
+  /* ---------- hero ---------- */
+  .hero{
+    min-height:100vh; display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding: 0 6vw; perspective: 1000px;
+  }
+  .hero-tag{
+    font-family:'JetBrains Mono', monospace; font-size:0.75rem; letter-spacing:0.3em;
+    color:var(--verdigris); text-transform:uppercase; margin-bottom:1.4rem;
+  }
+  .wordmark-wrap{ transform-style: preserve-3d; }
+  .wordmark{
+    font-family:'Anton', sans-serif;
+    font-size: clamp(4.5rem, 16vw, 11.5rem);
+    line-height:0.9;
+    letter-spacing: 0.01em;
+    filter: url(#corrode);
+    color: var(--bone);
+    user-select:none;
+  }
+  .hero-sub{
+    margin-top:1.8rem; max-width:560px; font-size:1.05rem; line-height:1.6;
+    color:var(--bone-dim); font-weight:300;
+  }
+  .hero-sub b{ color:var(--rust-bright); font-weight:500; }
+
+  .scroll-cue{
+    margin-top:3.5rem; font-family:'JetBrains Mono', monospace; font-size:0.7rem;
+    letter-spacing:0.2em; color:var(--bone-dim); text-transform:uppercase;
+    display:flex; flex-direction:column; align-items:center; gap:8px;
+  }
+  .scroll-cue span{
+    width:1px; height:34px; background: linear-gradient(var(--toxic), transparent);
+    animation: dropline 1.8s ease-in-out infinite;
+  }
+  @keyframes dropline{
+    0%{ transform:scaleY(0); transform-origin:top; opacity:0; }
+    40%{ transform:scaleY(1); transform-origin:top; opacity:1; }
+    60%{ transform:scaleY(1); transform-origin:bottom; opacity:1; }
+    100%{ transform:scaleY(0); transform-origin:bottom; opacity:0; }
+  }
+
+  /* ---------- section label ---------- */
+  .section-inner{ max-width:1100px; margin:0 auto; padding: 9rem 6vw; }
+  .eyebrow{
+    font-family:'JetBrains Mono', monospace; font-size:0.72rem; letter-spacing:0.28em;
+    color:var(--toxic); text-transform:uppercase; margin-bottom:1rem; display:flex; align-items:center; gap:12px;
+  }
+  .eyebrow::before{ content:''; width:26px; height:1px; background:var(--toxic); }
+  h2.title{
+    font-family:'Anton', sans-serif; font-size: clamp(2.2rem, 5vw, 3.6rem);
+    color:var(--bone); letter-spacing:0.01em; margin-bottom:2.4rem;
+  }
+
+  .reveal{ opacity:0; transform: translateY(36px); transition: opacity 0.8s ease, transform 0.8s ease; }
+  .reveal.in{ opacity:1; transform:none; }
+
+  /* ---------- about ---------- */
+  .about-grid{
+    display:grid; grid-template-columns: 1.1fr 0.9fr; gap:4rem; align-items:start;
+  }
+  .about-text p{ color:var(--bone-dim); line-height:1.85; font-size:1.02rem; margin-bottom:1.2rem; font-weight:300; }
+  .about-text b{ color:var(--bone); font-weight:500; }
+  .stat-card{
+    background: var(--panel); border:1px solid var(--line); border-radius:4px;
+    padding:1.6rem; transform-style:preserve-3d; transition: transform 0.15s ease;
+    position:relative; overflow:hidden;
+  }
+  .stat-card::before{
+    content:''; position:absolute; inset:0; background:linear-gradient(135deg, rgba(181,84,31,0.08), transparent 60%);
+  }
+  .stat-row{ display:grid; grid-template-columns:1fr 1fr; gap:1rem; }
+  .stat-num{ font-family:'Anton', sans-serif; font-size:2.4rem; color:var(--rust-bright); }
+  .stat-label{ font-family:'JetBrains Mono', monospace; font-size:0.68rem; letter-spacing:0.1em; color:var(--bone-dim); text-transform:uppercase; margin-top:4px; }
+
+  /* ---------- timeline ---------- */
+  .timeline{ position:relative; padding-left:2.6rem; }
+  .timeline::before{
+    content:''; position:absolute; left:6px; top:6px; bottom:6px; width:1px;
+    background: linear-gradient(var(--rust), var(--verdigris) 50%, var(--toxic));
+  }
+  .t-item{ position:relative; padding-bottom:3.2rem; }
+  .t-item:last-child{ padding-bottom:0; }
+  .t-item::before{
+    content: attr(data-n);
+    position:absolute; left:-2.6rem; top:0; width:13px; height:13px; border-radius:50%;
+    background: var(--bg); border:2px solid var(--rust-bright);
+    box-shadow: 0 0 0 4px var(--bg), 0 0 14px rgba(217,112,56,0.5);
+  }
+  .t-year{ font-family:'JetBrains Mono', monospace; font-size:0.72rem; color:var(--toxic); letter-spacing:0.1em; margin-bottom:0.3rem; }
+  .t-role{ font-family:'Anton', sans-serif; font-size:1.35rem; color:var(--bone); margin-bottom:0.4rem; }
+  .t-desc{ color:var(--bone-dim); font-weight:300; line-height:1.7; max-width:560px; }
+
+  /* ---------- skills ---------- */
+  .skills-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:1.1rem; }
+  .skill-card{
+    background:var(--panel); border:1px solid var(--line); border-radius:6px;
+    padding:1.6rem; transform-style:preserve-3d; transition: transform 0.4s cubic-bezier(.2,.8,.2,1), border-color 0.3s;
+    cursor:default;
+  }
+  .skill-card:hover{ border-color: var(--rust); }
+  .skill-icon{ font-family:'JetBrains Mono', monospace; color:var(--verdigris); font-size:0.75rem; letter-spacing:0.1em; margin-bottom:0.8rem; }
+  .skill-name{ font-family:'Anton', sans-serif; font-size:1.15rem; color:var(--bone); margin-bottom:0.5rem; }
+  .skill-desc{ font-size:0.88rem; color:var(--bone-dim); font-weight:300; line-height:1.6; }
+
+  /* ---------- projects ---------- */
+  .projects-grid{ display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.6rem; }
+  .proj-card{
+    position:relative; background:var(--panel); border:1px solid var(--line); border-radius:8px;
+    padding:2rem; overflow:hidden; transform-style:preserve-3d; transition: transform 0.15s ease, border-color 0.3s;
+    min-height:230px; display:flex; flex-direction:column; justify-content:flex-end;
+  }
+  .proj-card:hover{ border-color:var(--toxic); }
+  .proj-tag{ font-family:'JetBrains Mono', monospace; font-size:0.68rem; color:var(--rust-bright); letter-spacing:0.12em; text-transform:uppercase; margin-bottom:0.6rem; }
+  .proj-name{ font-family:'Anton', sans-serif; font-size:1.5rem; color:var(--bone); margin-bottom:0.5rem; }
+  .proj-desc{ font-size:0.9rem; color:var(--bone-dim); font-weight:300; line-height:1.6; }
+  .proj-glow{
+    position:absolute; width:220px; height:220px; border-radius:50%; top:-80px; right:-80px;
+    background: radial-gradient(circle, rgba(91,135,112,0.25), transparent 70%);
+    filter: blur(10px); pointer-events:none;
+  }
+
+  /* ---------- contact ---------- */
+  .contact-wrap{ text-align:center; }
+  .contact-title{
+    font-family:'Anton', sans-serif; font-size: clamp(2.4rem, 7vw, 5rem);
+    color:var(--bone); margin-bottom:1.4rem; line-height:1.05;
+  }
+  .contact-title span{ color:var(--rust-bright); }
+  .contact-sub{ color:var(--bone-dim); font-weight:300; margin-bottom:2.4rem; }
+  .contact-links{ display:flex; gap:1.2rem; justify-content:center; flex-wrap:wrap; }
+  .clink{
+    font-family:'JetBrains Mono', monospace; font-size:0.85rem; letter-spacing:0.05em;
+    padding:0.9rem 1.6rem; border:1px solid var(--line); border-radius:4px; color:var(--bone);
+    position:relative; overflow:hidden; transition: border-color 0.3s, transform 0.2s;
+  }
+  .clink:hover{ border-color:var(--rust-bright); transform:translateY(-3px); }
+
+  footer{
+    text-align:center; padding:2.4rem; font-family:'JetBrains Mono', monospace;
+    font-size:0.7rem; color:var(--bone-dim); letter-spacing:0.08em; border-top:1px solid var(--line);
+  }
+
+  @media (max-width: 780px){
+    .about-grid{ grid-template-columns:1fr; }
+    .section-inner{ padding: 6rem 6vw; }
+    nav ul{ display:none; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration:0.001s !important; transition-duration:0.001s !important; }
+  }
+
+  /* ---------- chat widget ---------- */
+  #chatToggle{
+    position:fixed; bottom:28px; right:28px; z-index:200;
+    width:58px; height:58px; border-radius:50%;
+    background: var(--panel); border:1px solid var(--rust);
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Anton', sans-serif; font-size:1.2rem; color:var(--rust-bright);
+    cursor:pointer; box-shadow: 0 0 0 0 rgba(181,84,31,0.5);
+    transition: transform 0.25s ease, box-shadow 0.25s ease;
+    animation: pulseGlow 2.6s ease-in-out infinite;
+  }
+  #chatToggle:hover{ transform: scale(1.08) rotate(-4deg); }
+  @keyframes pulseGlow{
+    0%,100%{ box-shadow: 0 0 0 0 rgba(181,84,31,0.35); }
+    50%{ box-shadow: 0 0 0 10px rgba(181,84,31,0); }
+  }
+
+  #chatPanel{
+    position:fixed; bottom:100px; right:28px; z-index:200;
+    width:min(360px, 86vw); height:min(500px, 68vh);
+    background: var(--panel); border:1px solid var(--line); border-radius:10px;
+    display:flex; flex-direction:column; overflow:hidden;
+    box-shadow: 0 30px 60px rgba(0,0,0,0.55);
+    transform-origin: bottom right;
+    transform: scale(0.85) translateY(20px); opacity:0; pointer-events:none;
+    transition: transform 0.28s cubic-bezier(.2,.8,.2,1), opacity 0.28s ease;
+    perspective: 700px;
+  }
+  #chatPanel.open{ transform:scale(1) translateY(0); opacity:1; pointer-events:auto; }
+  #chatPanel.shaking{ animation: chatShake 0.5s ease; }
+  @keyframes chatShake{
+    0%,100%{ transform: scale(1) translateY(0) rotate(0); }
+    20%{ transform: scale(1) translateY(2px) rotate(-0.6deg); }
+    40%{ transform: scale(1) translateY(-2px) rotate(0.6deg); }
+    60%{ transform: scale(1) translateY(1px) rotate(-0.3deg); }
+    80%{ transform: scale(1) translateY(-1px) rotate(0.3deg); }
+  }
+
+  .chat-head{
+    padding:14px 16px; border-bottom:1px solid var(--line);
+    display:flex; align-items:center; justify-content:space-between;
+    background: linear-gradient(135deg, rgba(181,84,31,0.08), transparent);
+  }
+  .chat-head .name{ font-family:'JetBrains Mono', monospace; font-size:0.78rem; letter-spacing:0.1em; color:var(--rust-bright); text-transform:uppercase; }
+  .chat-head .status{ font-family:'JetBrains Mono', monospace; font-size:0.62rem; color:var(--verdigris); letter-spacing:0.08em; }
+  .chat-close{ cursor:pointer; color:var(--bone-dim); font-size:1.1rem; line-height:1; padding:2px 6px; }
+  .chat-close:hover{ color:var(--bone); }
+
+  #chatMessages{
+    flex:1; overflow-y:auto; padding:16px; display:flex; flex-direction:column; gap:10px;
+    transform-style:preserve-3d;
+  }
+  #chatMessages::-webkit-scrollbar{ width:5px; }
+  #chatMessages::-webkit-scrollbar-thumb{ background: var(--rust); border-radius:4px; }
+
+  .msg{
+    max-width:82%; padding:9px 12px; border-radius:6px; font-size:0.86rem; line-height:1.5;
+    font-weight:300; position:relative; transform-style:preserve-3d;
+  }
+  .msg.user{
+    align-self:flex-end; background: rgba(181,84,31,0.16); border:1px solid rgba(181,84,31,0.35); color:var(--bone);
+  }
+  .msg.bot{
+    align-self:flex-start; background: var(--panel-2); border:1px solid var(--line); color:var(--bone-dim);
+  }
+  .msg .ch{ display:inline-block; will-change:transform, opacity; }
+
+  .typing-dots{ align-self:flex-start; display:flex; gap:4px; padding:9px 12px; }
+  .typing-dots span{
+    width:5px; height:5px; border-radius:50%; background:var(--verdigris);
+    animation: dotbounce 1s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2){ animation-delay:0.15s; }
+  .typing-dots span:nth-child(3){ animation-delay:0.3s; }
+  @keyframes dotbounce{ 0%,60%,100%{ transform:translateY(0); opacity:0.5; } 30%{ transform:translateY(-4px); opacity:1; } }
+
+  .chat-input-row{
+    display:flex; gap:8px; padding:12px; border-top:1px solid var(--line);
+  }
+  #chatInput{
+    flex:1; background: var(--panel-2); border:1px solid var(--line); border-radius:5px;
+    padding:9px 11px; color:var(--bone); font-family:'Work Sans', sans-serif; font-size:0.86rem;
+    outline:none; transition: border-color 0.2s;
+  }
+  #chatInput:focus{ border-color: var(--toxic); }
+  #chatSend{
+    background: var(--rust); border:none; border-radius:5px; padding:0 14px;
+    color:var(--bone); font-family:'JetBrains Mono', monospace; font-size:0.78rem;
+    cursor:pointer; transition: background 0.2s;
+  }
+  #chatSend:hover{ background: var(--rust-bright); }
+
+  @media (max-width:480px){
+    #chatPanel{ right:12px; bottom:88px; }
+    #chatToggle{ right:16px; bottom:16px; }
+  }
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute">
+  <filter id="corrode" x="-20%" y="-20%" width="140%" height="140%">
+    <feTurbulence id="turb" type="fractalNoise" baseFrequency="0.01 0.04" numOctaves="2" seed="7" result="noise"/>
+    <feDisplacementMap in="SourceGraphic" in2="noise" scale="9" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+
+<div class="grain"></div>
+<canvas id="particles"></canvas>
+
+<nav>
+  <div class="brand">decay</div>
+  <ul>
+    <li><a href="#about">sobre</a></li>
+    <li><a href="#timeline">trajetória</a></li>
+    <li><a href="#skills">skills</a></li>
+    <li><a href="#projects">projetos</a></li>
+    <li><a href="#contact">contato</a></li>
+  </ul>
+</nav>
+
+<section class="hero">
+  <div class="hero-tag">portfólio // v1.0</div>
+  <div class="wordmark-wrap" id="wordmarkWrap">
+    <div class="wordmark">DECAY</div>
+  </div>
+  <p class="hero-sub">Tudo que enferruja também <b>se refaz</b>. Aqui é onde ideias, código e projetos vão se
+    reconstruindo — camada por camada, oxidação por oxidação.</p>
+  <div class="scroll-cue"><span></span>role pra baixo</div>
+</section>
+
+<section id="about">
+  <div class="section-inner">
+    <div class="eyebrow">sobre</div>
+    <h2 class="title reveal">Do saco de gelo<br>até aqui.</h2>
+    <div class="about-grid">
+      <div class="about-text reveal">
+        <p>Comecei enchendo <b>saco de gelo no Zé Delivery</b> — trabalho braçal, repetitivo, gelado, literalmente. Foi ali que aprendi o que a maioria dos portfólios bonitinhos não conta: <b>disciplina não tem glamour</b>, ela só aparece depois, no resultado.</p>
+        <p>Hoje transformo esse mesmo tipo de repetição em algo que constrói — projetos, sistemas, interfaces. A ideia por trás do nome <b>decay</b> é simples: nada fica parado, tudo se transforma, e o que parece degradação às vezes é só o processo de virar outra coisa.</p>
+        <p>Esse site é um placeholder editável — troque esses textos, os projetos e as skills abaixo pelos seus reais quando quiser.</p>
+      </div>
+      <div class="stat-card reveal" id="statCard">
+        <div class="stat-row">
+          <div>
+            <div class="stat-num">1</div>
+            <div class="stat-label">emprego formal</div>
+          </div>
+          <div>
+            <div class="stat-num">∞</div>
+            <div class="stat-label">saco de gelo cheio</div>
+          </div>
+          <div>
+            <div class="stat-num">0</div>
+            <div class="stat-label">desistências</div>
+          </div>
+          <div>
+            <div class="stat-num">100%</div>
+            <div class="stat-label">disposição</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="timeline">
+  <div class="section-inner">
+    <div class="eyebrow">trajetória</div>
+    <h2 class="title reveal">Linha do tempo</h2>
+    <div class="timeline">
+      <div class="t-item reveal" data-n="">
+        <div class="t-year">Ponto de partida</div>
+        <div class="t-role">Zé Delivery — Encher saco de gelo</div>
+        <div class="t-desc">Trabalho de base, mão na massa (ou melhor, no gelo). Rotina pesada que ensinou ritmo, constância e a não ter vergonha de começar de baixo.</div>
+      </div>
+      <div class="t-item reveal" data-n="">
+        <div class="t-year">Agora</div>
+        <div class="t-role">Construindo o próximo capítulo</div>
+        <div class="t-desc">Aprendendo, criando e montando projetos — esse portfólio é parte disso. Espaço reservado pra você contar o que vem a seguir.</div>
+      </div>
+      <div class="t-item reveal" data-n="">
+        <div class="t-year">Próximo</div>
+        <div class="t-role">[ a definir ]</div>
+        <div class="t-desc">Edite este item com sua próxima meta, vaga ou projeto grande.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="skills">
+  <div class="section-inner">
+    <div class="eyebrow">arsenal</div>
+    <h2 class="title reveal">Skills</h2>
+    <div class="skills-grid">
+      <div class="skill-card reveal">
+        <div class="skill-icon">01 // BASE</div>
+        <div class="skill-name">Disciplina</div>
+        <div class="skill-desc">Rotina pesada testada na prática — mostra em qualquer projeto novo.</div>
+      </div>
+      <div class="skill-card reveal">
+        <div class="skill-icon">02 // CRIAÇÃO</div>
+        <div class="skill-name">[ Sua skill ]</div>
+        <div class="skill-desc">Substitua por uma habilidade real: design, código, edição, o que for.</div>
+      </div>
+      <div class="skill-card reveal">
+        <div class="skill-icon">03 // TÉCNICA</div>
+        <div class="skill-name">[ Sua skill ]</div>
+        <div class="skill-desc">Espaço reservado pra segunda habilidade em destaque.</div>
+      </div>
+      <div class="skill-card reveal">
+        <div class="skill-icon">04 // SOFT</div>
+        <div class="skill-name">Adaptação</div>
+        <div class="skill-desc">De função braçal pra criação digital — prova de que dá pra virar o jogo.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="projects">
+  <div class="section-inner">
+    <div class="eyebrow">arquivo</div>
+    <h2 class="title reveal">Projetos</h2>
+    <div class="projects-grid">
+      <div class="proj-card reveal">
+        <div class="proj-glow"></div>
+        <div class="proj-tag">Projeto 01</div>
+        <div class="proj-name">[ Nome do projeto ]</div>
+        <div class="proj-desc">Descreva aqui do que se trata, ferramentas usadas e o link quando publicar.</div>
+      </div>
+      <div class="proj-card reveal">
+        <div class="proj-glow"></div>
+        <div class="proj-tag">Projeto 02</div>
+        <div class="proj-name">[ Nome do projeto ]</div>
+        <div class="proj-desc">Espaço reservado — troque por um projeto real, com imagem ou link.</div>
+      </div>
+      <div class="proj-card reveal">
+        <div class="proj-glow"></div>
+        <div class="proj-tag">Projeto 03</div>
+        <div class="proj-name">[ Nome do projeto ]</div>
+        <div class="proj-desc">Espaço reservado — coloque seu melhor trabalho aqui.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="contact">
+  <div class="section-inner contact-wrap">
+    <div class="eyebrow" style="justify-content:center">contato</div>
+    <div class="contact-title reveal">Vamos falar<span>?</span></div>
+    <p class="contact-sub reveal">Troque os links abaixo pelos seus reais (email, Instagram, GitHub, WhatsApp...)</p>
+    <div class="contact-links reveal">
+      <a class="clink" href="mailto:seuemail@exemplo.com">email</a>
+      <a class="clink" href="#">instagram</a>
+      <a class="clink" href="#">github</a>
+      <a class="clink" href="#">whatsapp</a>
+    </div>
+  </div>
+</section>
+
+<footer>© <span id="year"></span> decay — todo material se transforma.</footer>
+
+<div id="chatToggle" title="falar com a assistente">d</div>
+<div id="chatPanel">
+  <div class="chat-head">
+    <div>
+      <div class="name">assistente // decay</div>
+      <div class="status">● online — corroendo dados</div>
+    </div>
+    <div class="chat-close" id="chatClose">✕</div>
+  </div>
+  <div id="chatMessages">
+    <div class="msg bot">oi. eu sou a assistente daqui. pode digitar qualquer coisa — só um aviso: cada mensagem nova corrói a conversa anterior.</div>
+  </div>
+  <div class="chat-input-row">
+    <input id="chatInput" type="text" placeholder="digite algo..." autocomplete="off">
+    <button id="chatSend">enviar</button>
+  </div>
+</div>
+
+<script>
+document.getElementById('year').textContent = new Date().getFullYear();
+
+/* ---------- reveal on scroll ---------- */
+const revealEls = document.querySelectorAll('.reveal');
+const io = new IntersectionObserver((entries)=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target); }
+  });
+},{ threshold:0.15 });
+revealEls.forEach(el=>io.observe(el));
+
+/* ---------- animate corrosion filter ---------- */
+const turb = document.getElementById('turb');
+let t = 0;
+function animateTurb(){
+  t += 0.0035;
+  const fx = 0.008 + Math.sin(t)*0.004;
+  const fy = 0.03 + Math.cos(t*0.8)*0.015;
+  turb.setAttribute('baseFrequency', fx.toFixed(4)+' '+fy.toFixed(4));
+  requestAnimationFrame(animateTurb);
+}
+animateTurb();
+
+/* ---------- 3D tilt on hero wordmark ---------- */
+const wrap = document.getElementById('wordmarkWrap');
+const hero = document.querySelector('.hero');
+hero.addEventListener('mousemove', (e)=>{
+  const r = hero.getBoundingClientRect();
+  const px = (e.clientX - r.left)/r.width - 0.5;
+  const py = (e.clientY - r.top)/r.height - 0.5;
+  wrap.style.transform = `rotateY(${px*18}deg) rotateX(${-py*18}deg)`;
+});
+hero.addEventListener('mouseleave', ()=>{ wrap.style.transform = 'rotateY(0) rotateX(0)'; });
+
+/* ---------- generic 3D tilt for cards ---------- */
+function attachTilt(selector, intensity=10){
+  document.querySelectorAll(selector).forEach(card=>{
+    card.addEventListener('mousemove', (e)=>{
+      const r = card.getBoundingClientRect();
+      const px = (e.clientX - r.left)/r.width - 0.5;
+      const py = (e.clientY - r.top)/r.height - 0.5;
+      card.style.transform = `rotateY(${px*intensity}deg) rotateX(${-py*intensity}deg) translateZ(6px)`;
+    });
+    card.addEventListener('mouseleave', ()=>{ card.style.transform = 'rotateY(0) rotateX(0) translateZ(0)'; });
+  });
+}
+attachTilt('.skill-card', 8);
+attachTilt('.proj-card', 6);
+attachTilt('.stat-card', 6);
+
+/* ---------- particle rust dust canvas ---------- */
+const canvas = document.getElementById('particles');
+const ctx = canvas.getContext('2d');
+let W, H;
+function resize(){ W = canvas.width = window.innerWidth; H = canvas.height = window.innerHeight; }
+resize();
+window.addEventListener('resize', resize);
+
+const colors = ['rgba(181,84,31,0.5)','rgba(91,135,112,0.4)','rgba(201,162,39,0.35)'];
+const particles = Array.from({length: 70}, ()=>({
+  x: Math.random()*W,
+  y: Math.random()*H,
+  r: Math.random()*1.8+0.4,
+  s: Math.random()*0.35+0.05,
+  drift: (Math.random()-0.5)*0.3,
+  c: colors[Math.floor(Math.random()*colors.length)]
+}));
+
+function loop(){
+  ctx.clearRect(0,0,W,H);
+  particles.forEach(p=>{
+    p.y -= p.s;
+    p.x += p.drift;
+    if(p.y < -10){ p.y = H+10; p.x = Math.random()*W; }
+    ctx.beginPath();
+    ctx.fillStyle = p.c;
+    ctx.arc(p.x, p.y, p.r, 0, Math.PI*2);
+    ctx.fill();
+  });
+  requestAnimationFrame(loop);
+}
+loop();
+
+/* ================= chat widget ================= */
+(function(){
+  const toggle = document.getElementById('chatToggle');
+  const panel = document.getElementById('chatPanel');
+  const closeBtn = document.getElementById('chatClose');
+  const messages = document.getElementById('chatMessages');
+  const input = document.getElementById('chatInput');
+  const sendBtn = document.getElementById('chatSend');
+
+  toggle.addEventListener('click', ()=>{
+    panel.classList.toggle('open');
+    if(panel.classList.contains('open')) input.focus();
+  });
+  closeBtn.addEventListener('click', ()=> panel.classList.remove('open'));
+
+  // canned replies — troque por uma chamada de API real quando quiser
+  const replies = [
+    "isso também vai enferrujar com o tempo, mas fica bonito enquanto dura.",
+    "interessante. deixa eu processar isso — ou melhor, deixa isso se decompor um pouco.",
+    "cada mensagem que eu recebo empurra a anterior pro chão. é assim que eu entendo o mundo.",
+    "boa. registrei — em algum lugar entre a ferrugem e o musgo.",
+    "hmm, deixa eu corroer essa ideia e ver o que sobra.",
+    "isso merece uma resposta melhor que eu, mas por enquanto: recebido.",
+    "tudo que digita aqui vira parte do processo. inclusive isso."
+  ];
+
+  function wrapChars(el){
+    const text = el.textContent;
+    el.textContent = '';
+    [...text].forEach(ch=>{
+      const span = document.createElement('span');
+      span.className = 'ch';
+      span.textContent = ch === ' ' ? '\u00A0' : ch;
+      el.appendChild(span);
+    });
+  }
+
+  function decayElement(el, onDone){
+    const chars = el.querySelectorAll('.ch');
+    if(chars.length === 0){ onDone && onDone(); return; }
+    let remaining = chars.length;
+    chars.forEach((span, i)=>{
+      const delay = Math.random()*220;
+      const fall = 60 + Math.random()*140;
+      const drift = (Math.random()-0.5)*90;
+      const rotX = (Math.random()-0.5)*280;
+      const rotY = (Math.random()-0.5)*280;
+      const rotZ = (Math.random()-0.5)*160;
+      setTimeout(()=>{
+        span.style.transition = `transform ${480+Math.random()*260}ms cubic-bezier(.5,0,.9,1), opacity ${420+Math.random()*200}ms ease`;
+        span.style.transform = `translate3d(${drift}px, ${fall}px, ${-40-Math.random()*60}px) rotateX(${rotX}deg) rotateY(${rotY}deg) rotateZ(${rotZ}deg)`;
+        span.style.opacity = '0';
+      }, delay);
+      setTimeout(()=>{ remaining--; if(remaining<=0 && onDone) onDone(); }, delay+760);
+    });
+  }
+
+  function decayChat(callback){
+    const existing = Array.from(messages.querySelectorAll('.msg'));
+    if(existing.length === 0){ callback && callback(); return; }
+    panel.classList.add('shaking');
+    setTimeout(()=> panel.classList.remove('shaking'), 500);
+
+    let pending = existing.length;
+    existing.forEach((msgEl, idx)=>{
+      setTimeout(()=>{
+        wrapChars(msgEl);
+        decayElement(msgEl, ()=>{
+          msgEl.remove();
+          pending--;
+          if(pending<=0 && callback) callback();
+        });
+      }, idx*70);
+    });
+  }
+
+  function addMessage(text, who){
+    const el = document.createElement('div');
+    el.className = 'msg ' + who;
+    el.textContent = text;
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+    return el;
+  }
+
+  function showTyping(){
+    const el = document.createElement('div');
+    el.className = 'typing-dots';
+    el.innerHTML = '<span></span><span></span><span></span>';
+    messages.appendChild(el);
+    messages.scrollTop = messages.scrollHeight;
+    return el;
+  }
+
+  function handleSend(){
+    const text = input.value.trim();
+    if(!text) return;
+    input.value = '';
+
+    // a conversa anterior desaba em 3D antes da nova mensagem entrar
+    decayChat(()=>{
+      addMessage(text, 'user');
+      const typing = showTyping();
+      const delay = 500 + Math.random()*500;
+      setTimeout(()=>{
+        typing.remove();
+        const reply = replies[Math.floor(Math.random()*replies.length)];
+        addMessage(reply, 'bot');
+      }, delay);
+    });
+  }
+
+  sendBtn.addEventListener('click', handleSend);
+  input.addEventListener('keydown', (e)=>{
+    if(e.key === 'Enter') handleSend();
+  });
+})();
+</script>
+
+</body>
+</html>
